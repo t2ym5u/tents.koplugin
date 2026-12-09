@@ -19,6 +19,7 @@ local _               = require("i18n")
 local T               = require("ffi/util").template
 
 local ScreenBase        = require("screen_base")
+local BoardZoom         = require("board_zoom")
 local MenuHelper        = require("menu_helper")
 local GenProgress       = require("gen_progress")
 local TentsBoard        = lrequire("board")
@@ -112,13 +113,21 @@ function TentsScreen:buildLayout()
     local frame_extra = 2 * frame_pad
     local budget_w, budget_h = self:getBoardBudget(title_bar, controls)
     local board_max = math.max(math.min(budget_w, budget_h) - frame_extra, 80)
-    self.board_widget = TentsBoardWidget:new{
-        board      = self.board,
-        max_width  = board_max,
-        max_height = board_max,
-        cellTapCallback  = function(r, c) self:onCellTap(r, c) end,
-        cellHoldCallback = function(r, c) self:onCellHold(r, c) end,
-    }
+    local function makeWidget(scale)
+        return TentsBoardWidget:new{
+            board      = self.board,
+            max_width  = math.floor(board_max * scale),
+            max_height = math.floor(board_max * scale),
+            cellTapCallback  = function(r, c) self:onCellTap(r, c) end,
+            cellHoldCallback = function(r, c) self:onCellHold(r, c) end,
+        }
+    end
+    self.board_widget = makeWidget(1)
+    -- 12×12 (plus its clue band) has cells of 5.5-6.5 mm.
+    BoardZoom.attach(self, self.board_widget, {
+        cell   = self.board_widget.cell,
+        build  = makeWidget,
+    })
     local board_frame = FrameContainer:new{
         padding    = frame_pad,
         margin     = 0,
@@ -169,6 +178,8 @@ function TentsScreen:onCheck()
 end
 
 function TentsScreen:onReveal()
+    -- Not the player's solve: kept out of the records (solveRecord).
+    self.board.revealed_by_player = true
     self.board:reveal()
     self.board_widget:refresh()
     self:updateStatus(_("Solution revealed."))
@@ -245,6 +256,14 @@ function TentsScreen:updateStatus(msg)
     ScreenBase.updateStatus(self, status)
     -- Every move, hint, undo and reveal ends here, so the bar follows the board.
     self:refreshActionBar()
+end
+
+-- Records (game-common's puzzle_stats.lua): nil until the player solves the
+-- puzzle; Reveal marks the board won, so a revealed board
+-- (flagged by onReveal) or a hint keeps it out of the records.
+function TentsScreen:solveRecord()
+    if not self.board.won then return nil end
+    return { size = T("%1×%1", self.board.n), level = self.board.difficulty, assisted = self.board.revealed_by_player or nil }
 end
 
 -- Reveal marks the board won, so it ends the round too.

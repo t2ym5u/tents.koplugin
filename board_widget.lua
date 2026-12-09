@@ -187,7 +187,8 @@ function TentsBoardWidget:paintTo(bb, x, y)
     local n     = board.n
     local cell  = self.cell
     local cw    = self.clue_w
-    local thin  = 1
+    -- Display setting: thick grid lines (game_display.lua, loaded by the screen).
+    local thin  = require("game_display").lineWidth(1)
 
     bb:paintRect(x, y, self.w, self.h, C_BG)
 
