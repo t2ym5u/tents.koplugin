@@ -123,10 +123,15 @@ function TentsScreen:buildLayout()
         }
     end
     self.board_widget = makeWidget(1)
-    -- 12×12 (plus its clue band) has cells of 5.5-6.5 mm.
+    -- 12×12 (plus its clue band) has cells of 5.5-6.5 mm. The row clues
+    -- (right) and the column clues (bottom) stay in view.
     BoardZoom.attach(self, self.board_widget, {
         cell   = self.board_widget.cell,
         build  = makeWidget,
+        frozen = function(big) return 0, 0, big.clue_w, big.clue_w end,
+        locate = function(big, r, c)
+            return (c - 1) * big.cell, (r - 1) * big.cell, big.cell, big.cell
+        end,
     })
     local board_frame = FrameContainer:new{
         padding    = frame_pad,
@@ -152,28 +157,28 @@ end
 
 function TentsScreen:onCellTap(r, c)
     self.board:cycleCell(r, c)
-    self.board_widget:refresh()
+    self.board_widget:refresh(self)
     self:updateStatus()
     self.plugin:saveState(self.board:serialize())
 end
 
 function TentsScreen:onCellHold(r, c)
     self.board:setMark(r, c, TentsBoard.MARK_GRASS)
-    self.board_widget:refresh()
+    self.board_widget:refresh(self)
     self:updateStatus()
     self.plugin:saveState(self.board:serialize())
 end
 
 function TentsScreen:onUndo()
     self.board:undoMove()
-    self.board_widget:refresh()
+    self.board_widget:refresh(self)
     self:updateStatus()
     self.plugin:saveState(self.board:serialize())
 end
 
 function TentsScreen:onCheck()
     self.board:check()
-    self.board_widget:refresh()
+    self.board_widget:refresh(self)
     self:updateStatus()
 end
 
@@ -181,7 +186,7 @@ function TentsScreen:onReveal()
     -- Not the player's solve: kept out of the records (solveRecord).
     self.board.revealed_by_player = true
     self.board:reveal()
-    self.board_widget:refresh()
+    self.board_widget:refresh(self)
     self:updateStatus(_("Solution revealed."))
     self.plugin:saveState(self.board:serialize())
 end
